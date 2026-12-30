@@ -1,4 +1,4 @@
-// AdminLayout.jsx - Full replacement (adds Past Questions section)
+// AdminLayout.jsx - Updated with full BLOG section
 import { useState, useEffect } from "react";
 import { Outlet, useLocation, NavLink } from "react-router-dom";
 import {
@@ -15,6 +15,7 @@ import {
   MessageSquare,
   BarChart3,
   Bell,
+  Search,
   Moon,
   Sun,
   LogOut,
@@ -46,10 +47,6 @@ import {
   Megaphone,
   Archive,
   Mail,
-  // NEW — Past Questions icons
-  ClipboardList,
-  ClipboardPlus,
-  BarChart2,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import NotificationPanel from "../components/NotificationPanel";
@@ -144,7 +141,6 @@ const AdminLayout = () => {
      MENU
      Every route that exists in App.js is represented here.
      The Blog group mirrors the public journal 1:1.
-     The Past Questions group manages public practice exams.
   ============================================================ */
   const menuItems = [
     /* ---------- CORE ---------- */
@@ -214,31 +210,6 @@ const AdminLayout = () => {
       ],
     },
 
-    /* ---------- PAST QUESTIONS (NEW) ---------- */
-    {
-      section: "Past Questions",
-      items: [
-        {
-          to: "/admin/past-questions",
-          label: "All Past Questions",
-          icon: ClipboardList,
-          color: "text-violet-500",
-        },
-        {
-          to: "/admin/past-questions/create",
-          label: "Create New Set",
-          icon: ClipboardPlus,
-          color: "text-emerald-500",
-        },
-        {
-          to: "/admin/past-questions/stats",
-          label: "Performance Stats",
-          icon: BarChart2,
-          color: "text-orange-500",
-        },
-      ],
-    },
-
     /* ---------- AI ---------- */
     {
       section: "AI Tools",
@@ -275,17 +246,17 @@ const AdminLayout = () => {
           color: "text-rose-500",
         },
         {
-          to: "/admin/blog/archive",
-          label: "Archive",
-          icon: Archive,
-          color: "text-indigo-500",
-        },
-        {
-          to: "/admin/blog/subscribers",
-          label: "Subscribers",
-          icon: Mail,
-          color: "text-sky-500",
-        },
+      to: "/admin/blog/archive",
+      label: "Archive",
+      icon: Archive,           // add this icon to your lucide import list
+      color: "text-indigo-500",
+    },
+    {
+      to: "/admin/blog/subscribers",
+      label: "Subscribers",
+      icon: Mail,               // add this icon to your lucide import list
+      color: "text-sky-500",
+    },
         {
           to: "/admin/blog/create",
           label: "Create Post",
@@ -528,7 +499,7 @@ const AdminLayout = () => {
                   className={`space-y-0.5 overflow-hidden transition-all duration-300 ${
                     isCollapsed
                       ? "max-h-0 opacity-0"
-                      : "max-h-[2000px] opacity-100"
+                      : "max-h-[1200px] opacity-100"
                   }`}
                 >
                   {section.items.map((item) => {
@@ -537,10 +508,7 @@ const AdminLayout = () => {
                       <NavLink
                         key={item.to}
                         to={item.to}
-                        end={
-                          item.to === "/admin/blog/posts" ||
-                          item.to === "/admin/past-questions"
-                        }
+                        end={item.to === "/admin/blog/posts"}
                         onClick={() => setSidebarOpen(false)}
                         className={({ isActive }) =>
                           `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 group ${
