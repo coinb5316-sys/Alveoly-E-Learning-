@@ -1,4 +1,4 @@
-// AdminLayout.jsx - Updated with full BLOG section
+// AdminLayout.jsx - Updated with full BLOG section + PAST QUESTIONS
 import { useState, useEffect } from "react";
 import { Outlet, useLocation, NavLink } from "react-router-dom";
 import {
@@ -47,6 +47,7 @@ import {
   Megaphone,
   Archive,
   Mail,
+  ClipboardList,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import NotificationPanel from "../components/NotificationPanel";
@@ -141,6 +142,7 @@ const AdminLayout = () => {
      MENU
      Every route that exists in App.js is represented here.
      The Blog group mirrors the public journal 1:1.
+     The Past Questions group is a new dedicated section.
   ============================================================ */
   const menuItems = [
     /* ---------- CORE ---------- */
@@ -210,6 +212,31 @@ const AdminLayout = () => {
       ],
     },
 
+    /* ---------- PAST QUESTIONS (NEW) ---------- */
+    {
+      section: "Past Questions",
+      items: [
+        {
+          to: "/admin/past-questions",
+          label: "All Exams",
+          icon: ClipboardList,
+          color: "text-orange-500",
+        },
+        {
+          to: "/admin/past-questions/create",
+          label: "Create Exam",
+          icon: PenTool,
+          color: "text-blue-500",
+        },
+        {
+          to: "/admin/past-questions/results",
+          label: "Results",
+          icon: TrendingUp,
+          color: "text-violet-500",
+        },
+      ],
+    },
+
     /* ---------- AI ---------- */
     {
       section: "AI Tools",
@@ -246,17 +273,17 @@ const AdminLayout = () => {
           color: "text-rose-500",
         },
         {
-      to: "/admin/blog/archive",
-      label: "Archive",
-      icon: Archive,           // add this icon to your lucide import list
-      color: "text-indigo-500",
-    },
-    {
-      to: "/admin/blog/subscribers",
-      label: "Subscribers",
-      icon: Mail,               // add this icon to your lucide import list
-      color: "text-sky-500",
-    },
+          to: "/admin/blog/archive",
+          label: "Archive",
+          icon: Archive,
+          color: "text-indigo-500",
+        },
+        {
+          to: "/admin/blog/subscribers",
+          label: "Subscribers",
+          icon: Mail,
+          color: "text-sky-500",
+        },
         {
           to: "/admin/blog/create",
           label: "Create Post",
