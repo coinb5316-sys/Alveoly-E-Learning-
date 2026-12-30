@@ -466,3 +466,154 @@ export const getAdminStats = async (req, res) => {
     res.status(500).json({ message: "Failed to load stats" });
   }
 };
+
+/* ============================================================
+   CATEGORY MANAGEMENT
+============================================================ */
+
+import PastQuestionCategory from "../models/PastQuestionCategory.js";
+
+/* ---------- PUBLIC: list active categories ---------- */
+export const getPublicCategories = async (_req, res) => {
+  try {
+    const categories = await PastQuestionCategory.find({ isActive: true })
+      .sort({ order: 1, name: 1 })
+      .select("name description order");
+    res.json({ categories });
+  } catch (err) {
+    console.error("getPublicCategories error:", err);
+    res.status(500).json({ message: "Failed to load categories" });
+  }
+};
+
+/* ---------- ADMIN: list ALL categories (active + inactive) ---------- */
+export const getAdminCategories = async (_req, res) => {
+  try {
+    const categories = await PastQuestionCategory.find()
+      .sort({ order: 1, name: 1 });
+
+    // Also count exams per category for convenience
+    const counts = await PastQuestionExam.aggregate([
+      { $group: { _id: "$category", count: { $sum: 1 } } },
+    ]);
+    const countMap = Object.fromEntries(
+      counts.map((c) => [c._id, c.count])
+    );
+
+    const enriched = categories.map((c) => ({
+      ...c.toObject(),
+      examCount: countMap[c.name] || 0,
+    }));
+
+    res.json({ categories: enriched });
+  } catch (err) {
+    console.error("getAdminCategories error:", err);
+    res.status(500).json({ message: "Failed to load categories" });
+  }
+};
+
+/* ---------- ADMIN: create category ---------- */
+export const createCategory = async (req, res) => {
+  try {
+    const { name, description, order } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: "Category name is required" });
+    }
+
+    const exists = await PastQuestionCategory.findOne({
+      name: new RegExp(`^${name.trim()}$`, "i"),
+    });
+    if (exists) {
+      return res.status(409).json({
+        message: `A category called "${name.trim()}" already exists`,
+      });
+    }
+
+    const category = await PastQuestionCategory.create({
+      name: name.trim(),
+      description: (description || "").trim(),
+      order: Number(order) || 0,
+    });
+
+    res.status(201).json(category);
+  } catch (err) {
+    console.error("createCategory error:", err);
+    res.status(500).json({ message: err.message || "Failed to create category" });
+  }
+};
+
+/* ---------- ADMIN: update category ---------- */
+export const updateCategory = async (req, res) => {
+  try {
+    const { name, description, order, isActive } = req.body;
+    const category = await PastQuestionCategory.findById(req.params.id);
+    if (!category) {
+      return res.status(404).json({ message: "Category not found" });
+    }
+
+    const oldName = category.name;
+
+    if (name !== undefined && name.trim() !== "") {
+      // If renaming, check uniqueness against other categories
+      if (name.trim().toLowerCase() !== oldName.toLowerCase()) {
+        const clash = await PastQuestionCategory.findOne({
+          _id: { $ne: category._id },
+          name: new RegExp(`^${name.trim()}$`, "i"),
+        });
+        if (clash) {
+          return res.status(409).json({
+            message: `A category called "${name.trim()}" already exists`,
+          });
+        }
+      }
+      category.name = name.trim();
+    }
+
+    if (description !== undefined) category.description = description.trim();
+    if (order !== undefined) category.order = Number(order) || 0;
+    if (isActive !== undefined) category.isActive = Boolean(isActive);
+
+    await category.save();
+
+    // If renamed, cascade the new name onto exams that referenced the old name
+    if (oldName !== category.name) {
+      await PastQuestionExam.updateMany(
+        { category: oldName },
+        { $set: { category: category.name } }
+      );
+    }
+
+    res.json(category);
+  } catch (err) {
+    console.error("updateCategory error:", err);
+    res.status(500).json({ message: err.message || "Failed to update category" });
+  }
+};
+
+/* ---------- ADMIN: delete category ---------- */
+export const deleteCategory = async (req, res) => {
+  try {
+    const category = await PastQuestionCategory.findById(req.params.id);
+    if (!category) {
+      return res.status(404).json({ message: "Category not found" });
+    }
+
+    // Safety: block delete if any exam still uses this category
+    const usedCount = await PastQuestionExam.countDocuments({
+      category: category.name,
+    });
+    if (usedCount > 0) {
+      return res.status(400).json({
+        message: `Cannot delete "${category.name}" — ${usedCount} exam${
+          usedCount > 1 ? "s" : ""
+        } still use it. Rename them or move them first.`,
+      });
+    }
+
+    await category.deleteOne();
+    res.json({ message: "Category deleted", id: category._id });
+  } catch (err) {
+    console.error("deleteCategory error:", err);
+    res.status(500).json({ message: "Failed to delete category" });
+  }
+};

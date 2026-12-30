@@ -158,6 +158,7 @@ import PastQuestionTake from "./pages/PastQuestionTake";
 import AdminPastQuestions from "./pages/admin/AdminPastQuestions";
 import AdminPastQuestionEditor from "./pages/admin/AdminPastQuestionEditor";
 import AdminPastQuestionResults from "./pages/admin/AdminPastQuestionResults";
+import AdminPastQuestionCategories from "./pages/admin/AdminPastQuestionCategories";
 
 function App() {
   /* ---------- Splash ---------- */
@@ -360,6 +361,7 @@ function App() {
 <Route path="past-questions/create" element={<AdminPastQuestionEditor />} />
 <Route path="past-questions/edit/:id" element={<AdminPastQuestionEditor />} />
 <Route path="past-questions/results" element={<AdminPastQuestionResults />} />
+<Route path="past-questions/categories" element={<AdminPastQuestionCategories />} />
 
             {/* ---------- AI ---------- */}
             <Route path="ai" element={<AIAdmin />} />

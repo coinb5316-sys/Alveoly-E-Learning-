@@ -48,6 +48,7 @@ import {
   Archive,
   Mail,
   ClipboardList,
+  Tags,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import NotificationPanel from "../components/NotificationPanel";
@@ -234,6 +235,12 @@ const AdminLayout = () => {
           icon: TrendingUp,
           color: "text-violet-500",
         },
+        {
+  to: "/admin/past-questions/categories",
+  label: "Categories",
+  icon: Tags,
+  color: "text-purple-500",
+},
       ],
     },
 

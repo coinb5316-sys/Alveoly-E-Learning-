@@ -12,6 +12,11 @@ import {
   getAdminResults,
   getAttemptDetail,
   getAdminStats,
+   getPublicCategories,
+  getAdminCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
 } from "../controllers/pastQuestionController.js";
 import { protect, adminOnly } from "../middleware/authMiddleware.js";
 
@@ -19,15 +24,20 @@ const router = express.Router();
 
 /* ---------- PUBLIC (no auth) ---------- */
 router.get("/public", getPublicExams);
+router.get("/public/categories", getPublicCategories);
 router.get("/public/:idOrSlug", getPublicExam);
 router.post("/public/:idOrSlug/submit", optionalAuth, submitPublicExam);
 
 /* ---------- ADMIN ---------- */
 router.get("/admin/stats", protect, adminOnly, getAdminStats);
+router.get("/admin/categories", protect, adminOnly, getAdminCategories);
+router.post("/admin/categories", protect, adminOnly, createCategory);
+router.put("/admin/categories/:id", protect, adminOnly, updateCategory);
+router.delete("/admin/categories/:id", protect, adminOnly, deleteCategory);
 router.get("/admin/results", protect, adminOnly, getAdminResults);
 router.get("/admin/results/:attemptId", protect, adminOnly, getAttemptDetail);
 router.get("/admin", protect, adminOnly, getAdminExams);
-router.get("/admin/:id", protect, adminOnly, getAdminExamById);
+router.get("/admin/:id", protect, adminOnly, getAdminExamById);   // 👈 keep after categories
 router.post("/admin", protect, adminOnly, createExam);
 router.put("/admin/:id", protect, adminOnly, updateExam);
 router.delete("/admin/:id", protect, adminOnly, deleteExam);

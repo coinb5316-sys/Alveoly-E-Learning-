@@ -12,6 +12,7 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronRight,
+  Tags,
 } from "lucide-react";
 import API from "../../api/axios";
 
@@ -35,7 +36,7 @@ const AdminPastQuestionEditor = () => {
   const [form, setForm] = useState({
     title: "",
     description: "",
-    category: "Nursing",
+    category: "", // populated from admin-managed categories
     year: "",
     examType: "General",
     durationMinutes: 0,
@@ -44,13 +45,33 @@ const AdminPastQuestionEditor = () => {
     showAnswersAfterSubmit: true,
     questions: [EMPTY_QUESTION()],
   });
+
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [collapsed, setCollapsed] = useState({});
   const [errorMsg, setErrorMsg] = useState("");
 
-  /* ---------- load (edit mode) ---------- */
+  /* ---------- load categories (always) ---------- */
+  useEffect(() => {
+    const loadCategories = async () => {
+      try {
+        setCategoriesLoading(true);
+        const res = await API.get("/past-questions/admin/categories");
+        setCategories(res.data.categories || []);
+      } catch (err) {
+        console.error("Failed to load categories:", err);
+        setCategories([]);
+      } finally {
+        setCategoriesLoading(false);
+      }
+    };
+    loadCategories();
+  }, []);
+
+  /* ---------- load exam (edit mode) ---------- */
   useEffect(() => {
     if (!isEdit) return;
     const load = async () => {
@@ -61,7 +82,7 @@ const AdminPastQuestionEditor = () => {
         setForm({
           title: d.title || "",
           description: d.description || "",
-          category: d.category || "Nursing",
+          category: d.category || "",
           year: d.year || "",
           examType: d.examType || "General",
           durationMinutes: d.durationMinutes || 0,
@@ -93,6 +114,18 @@ const AdminPastQuestionEditor = () => {
     };
     load();
   }, [id, isEdit]);
+
+  /* ---------- auto-select first category on create ---------- */
+  useEffect(() => {
+    if (isEdit) return;
+    if (categoriesLoading) return;
+    if (form.category) return; // already set
+    const firstActive = categories.find((c) => c.isActive !== false);
+    if (firstActive) {
+      setForm((f) => ({ ...f, category: firstActive.name }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoriesLoading, categories]);
 
   /* ---------- form helpers ---------- */
   const set = (key, val) => {
@@ -180,7 +213,14 @@ const AdminPastQuestionEditor = () => {
   /* ---------- validation ---------- */
   const validate = () => {
     if (!form.title.trim()) return "Exam title is required.";
-    if (!form.category.trim()) return "Category is required.";
+    if (!form.category.trim()) return "Please choose a category.";
+    // If the selected category isn't in the admin list, treat it as unknown
+    if (!categoriesLoading && categories.length > 0) {
+      const found = categories.find((c) => c.name === form.category);
+      if (!found) {
+        return `The category "${form.category}" no longer exists. Please pick another.`;
+      }
+    }
     for (let i = 0; i < form.questions.length; i++) {
       const q = form.questions[i];
       if (!q.questionText.trim()) return `Question ${i + 1} needs text.`;
@@ -331,14 +371,50 @@ const AdminPastQuestionEditor = () => {
           </Field>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            {/* ---------- Category select ---------- */}
             <Field label="Category" required>
-              <input
-                value={form.category}
-                onChange={(e) => set("category", e.target.value)}
-                className={inputCls}
-                placeholder="Nursing"
-              />
+              {categoriesLoading ? (
+                <div className="flex items-center gap-2 h-[42px] px-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 text-xs text-gray-500 dark:text-gray-400">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Loading categories...
+                </div>
+              ) : categories.length === 0 ? (
+                <div className="rounded-lg border border-yellow-200 dark:border-yellow-900/50 bg-yellow-50 dark:bg-yellow-950/30 p-3">
+                  <p className="text-[12px] text-yellow-700 dark:text-yellow-400 leading-relaxed">
+                    No categories exist yet.{" "}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate("/admin/past-questions/categories")
+                      }
+                      className="underline font-semibold hover:text-yellow-900 dark:hover:text-yellow-300"
+                    >
+                      Create one first
+                    </button>
+                    .
+                  </p>
+                </div>
+              ) : (
+                <select
+                  value={form.category}
+                  onChange={(e) => set("category", e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="">— Select a category —</option>
+                  {categories
+                    .filter(
+                      (c) => c.isActive !== false || c.name === form.category
+                    )
+                    .map((c) => (
+                      <option key={c._id} value={c.name}>
+                        {c.name}
+                        {c.isActive === false ? " (hidden)" : ""}
+                      </option>
+                    ))}
+                </select>
+              )}
             </Field>
+
             <Field label="Year">
               <input
                 type="number"
@@ -365,6 +441,28 @@ const AdminPastQuestionEditor = () => {
               />
             </Field>
           </div>
+
+          {/* small category helper hint */}
+          {!categoriesLoading &&
+            categories.length > 0 &&
+            form.category && (
+              <div className="flex items-start gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+                <Tags className="h-3.5 w-3.5 flex-shrink-0 mt-0.5 text-purple-500" />
+                <span>
+                  Need to rename or add a category?{" "}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate("/admin/past-questions/categories")
+                    }
+                    className="underline font-semibold text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300"
+                  >
+                    Manage categories
+                  </button>
+                  .
+                </span>
+              </div>
+            )}
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <Field label="Duration (min · 0 = none)">
@@ -535,8 +633,7 @@ const AdminPastQuestionEditor = () => {
                         onClick={() => addOption(qIdx)}
                         className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
                       >
-                        <Plus className="h-3 w-3" />
-                        Add option
+                        <Plus className="h-3 w-3" /> Add option
                       </button>
                     </div>
 
@@ -676,12 +773,13 @@ const Toggle = ({ label, description, checked, onChange }) => (
   </label>
 );
 
-const IconBtn = ({ children, title, onClick, danger }) => (
+const IconBtn = ({ children, title, onClick, danger, disabled }) => (
   <button
     type="button"
     title={title}
     onClick={onClick}
-    className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+    disabled={disabled}
+    className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
       danger
         ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/70"
         : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 hover:text-blue-600 dark:hover:text-blue-400"

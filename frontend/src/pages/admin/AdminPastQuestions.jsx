@@ -15,6 +15,7 @@ import {
   TrendingUp,
   Loader2,
   FileQuestion,
+  Tags,
 } from "lucide-react";
 import API from "../../api/axios";
 
@@ -25,20 +26,24 @@ import API from "../../api/axios";
 const AdminPastQuestions = () => {
   const navigate = useNavigate();
   const [exams, setExams] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("All");
   const [busyId, setBusyId] = useState(null);
 
   const load = async () => {
     try {
       setLoading(true);
-      const [listRes, statsRes] = await Promise.all([
+      const [listRes, statsRes, catRes] = await Promise.all([
         API.get("/past-questions/admin", { params: { search } }),
         API.get("/past-questions/admin/stats"),
+        API.get("/past-questions/admin/categories"),
       ]);
       setExams(listRes.data.exams || []);
       setStats(statsRes.data);
+      setCategories(catRes.data.categories || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -85,6 +90,12 @@ const AdminPastQuestions = () => {
     }
   };
 
+  /* ---------- category filter (client-side) ---------- */
+  const visibleExams =
+    categoryFilter === "All"
+      ? exams
+      : exams.filter((e) => e.category === categoryFilter);
+
   return (
     <div className="space-y-6">
       {/* =====================================================
@@ -101,13 +112,22 @@ const AdminPastQuestions = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => navigate("/admin/past-questions/create")}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl transition-all"
-        >
-          <Plus className="h-4 w-4" />
-          New Exam
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => navigate("/admin/past-questions/categories")}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          >
+            <Tags className="h-4 w-4" />
+            Categories
+          </button>
+          <button
+            onClick={() => navigate("/admin/past-questions/create")}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl transition-all"
+          >
+            <Plus className="h-4 w-4" />
+            New Exam
+          </button>
+        </div>
       </div>
 
       {/* =====================================================
@@ -143,18 +163,52 @@ const AdminPastQuestions = () => {
       )}
 
       {/* =====================================================
-          SEARCH BAR
+          SEARCH + CATEGORY FILTER
       ===================================================== */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by title or category..."
-            className="w-full pl-9 pr-3 py-2.5 rounded-lg text-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 outline-none focus:border-blue-500 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-all"
-          />
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by title or category..."
+              className="w-full pl-9 pr-3 py-2.5 rounded-lg text-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 outline-none focus:border-blue-500 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-all"
+            />
+          </div>
         </div>
+
+        {/* dynamic category filter chips — only show if we have categories */}
+        {categories.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+            <button
+              onClick={() => setCategoryFilter("All")}
+              className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors ${
+                categoryFilter === "All"
+                  ? "bg-blue-600 text-white shadow-sm shadow-blue-500/30"
+                  : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
+              }`}
+            >
+              All
+            </button>
+            {categories.map((c) => (
+              <button
+                key={c._id}
+                onClick={() => setCategoryFilter(c.name)}
+                className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+                  categoryFilter === c.name
+                    ? "bg-blue-600 text-white shadow-sm shadow-blue-500/30"
+                    : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
+                }`}
+              >
+                {c.name}
+                {c.isActive === false && (
+                  <span className="text-[9px] opacity-60">(hidden)</span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* =====================================================
@@ -168,8 +222,12 @@ const AdminPastQuestions = () => {
               Loading exams...
             </p>
           </div>
-        ) : exams.length === 0 ? (
-          <EmptyState onCreate={() => navigate("/admin/past-questions/create")} />
+        ) : visibleExams.length === 0 ? (
+          <EmptyState
+            hasExams={exams.length > 0}
+            onClearFilter={() => setCategoryFilter("All")}
+            onCreate={() => navigate("/admin/past-questions/create")}
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -184,7 +242,7 @@ const AdminPastQuestions = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {exams.map((exam) => (
+                {visibleExams.map((exam) => (
                   <tr
                     key={exam._id}
                     className="group hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors"
@@ -298,9 +356,7 @@ const StatCard = ({ icon: Icon, label, value, tone }) => {
             {value}
           </p>
         </div>
-        <div
-          className={`rounded-lg p-2.5 ${toneMap[tone] || toneMap.blue}`}
-        >
+        <div className={`rounded-lg p-2.5 ${toneMap[tone] || toneMap.blue}`}>
           <Icon className="h-4 w-4" />
         </div>
       </div>
@@ -340,25 +396,37 @@ const IconBtn = ({ children, title, onClick, danger, disabled }) => (
   </button>
 );
 
-const EmptyState = ({ onCreate }) => (
+const EmptyState = ({ hasExams, onCreate, onClearFilter }) => (
   <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
     <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
       <FileQuestion className="h-7 w-7 text-gray-400 dark:text-gray-500" />
     </div>
     <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
-      No past-question exams yet
+      {hasExams ? "No exams match this filter" : "No past-question exams yet"}
     </h3>
     <p className="mt-1.5 text-sm text-gray-500 dark:text-gray-400 max-w-sm">
-      Create your first public exam so visitors can start practising right
-      away.
+      {hasExams
+        ? "Try a different category or clear the filter."
+        : "Create your first public exam so visitors can start practising right away."}
     </p>
-    <button
-      onClick={onCreate}
-      className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl transition-all"
-    >
-      <Plus className="h-4 w-4" />
-      Create your first exam
-    </button>
+    <div className="mt-5 flex items-center gap-2">
+      {hasExams ? (
+        <button
+          onClick={onClearFilter}
+          className="px-4 py-2.5 rounded-lg text-sm font-medium bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+        >
+          Clear filter
+        </button>
+      ) : (
+        <button
+          onClick={onCreate}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl transition-all"
+        >
+          <Plus className="h-4 w-4" />
+          Create your first exam
+        </button>
+      )}
+    </div>
   </div>
 );
 

@@ -20,31 +20,42 @@ import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import API from "../api/axios";
 
-const CATEGORY_FALLBACK = [
-  "All",
-  "Nursing",
-  "Medical",
-  "Pharmacy",
-  "Accounting",
-  "Finance",
-  "Legal",
-];
-
 /* ============================================================
    PAGE
 ============================================================ */
 
 const PastQuestions = () => {
   const navigate = useNavigate();
+
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
-  const [categories, setCategories] = useState(CATEGORY_FALLBACK);
+  const [categories, setCategories] = useState([]); // admin-managed names
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
   const [total, setTotal] = useState(0);
 
+  /* ---------- load categories once ---------- */
+  useEffect(() => {
+    const loadCategories = async () => {
+      try {
+        setCategoriesLoading(true);
+        const res = await API.get("/past-questions/public/categories");
+        const names = (res.data.categories || []).map((c) => c.name);
+        setCategories(names);
+      } catch (err) {
+        console.error("Failed to load categories:", err);
+        setCategories([]);
+      } finally {
+        setCategoriesLoading(false);
+      }
+    };
+    loadCategories();
+  }, []);
+
+  /* ---------- load exams on filter change ---------- */
   useEffect(() => {
     const fetchExams = async () => {
       try {
@@ -55,12 +66,6 @@ const PastQuestions = () => {
         setExams(res.data.exams || []);
         setPages(res.data.pages || 1);
         setTotal(res.data.total || 0);
-
-        const seen = new Set(CATEGORY_FALLBACK);
-        (res.data.exams || []).forEach(
-          (e) => e.category && seen.add(e.category)
-        );
-        setCategories(Array.from(seen));
       } catch (err) {
         console.error("Failed to load past questions:", err);
         setExams([]);
@@ -71,21 +76,20 @@ const PastQuestions = () => {
     fetchExams();
   }, [category, search, page]);
 
+  /* ---------- category list for chips: "All" + admin names ---------- */
+  const categoryChips = ["All", ...categories];
+
   return (
     <div className="min-h-screen bg-[#f8fafc] text-[#1f2937]">
       <Navbar />
 
-      {/* =====================================================
-          SPACER — pushes content below the fixed navbar.
-          Adjust the pt value if your Navbar is taller/shorter.
-      ===================================================== */}
+      {/* SPACER — pushes content below the fixed navbar */}
       <div className="h-[64px] md:h-[72px]" />
 
       {/* =====================================================
           HERO
       ===================================================== */}
       <section className="relative overflow-hidden bg-[#0c2234] text-white">
-        {/* soft radial highlight */}
         <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[#1687df]/20 blur-3xl" />
         <div className="absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-[#f7c928]/10 blur-3xl" />
 
@@ -114,7 +118,6 @@ const PastQuestions = () => {
                 step-by-step explanations instantly — right in your browser.
               </p>
 
-              {/* quick stats strip */}
               <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-[12px] text-white/70">
                 <span className="inline-flex items-center gap-2">
                   <FaBookOpen className="text-[#f7c928] text-[13px]" />
@@ -146,7 +149,6 @@ const PastQuestions = () => {
                 />
                 <div className="absolute inset-0 bg-gradient-to-tr from-[#0c2234]/70 via-transparent to-transparent" />
 
-                {/* floating mini-card */}
                 <div className="absolute bottom-4 left-4 right-4 md:bottom-5 md:left-5 md:right-5 bg-white/95 backdrop-blur-md rounded-xl p-3.5 shadow-lg">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-lg bg-[#1687df]/10 flex items-center justify-center flex-shrink-0">
@@ -200,22 +202,33 @@ const PastQuestions = () => {
             {/* Category chips */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide">
               <FaFilter className="text-gray-400 text-xs shrink-0 ml-1" />
-              {categories.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => {
-                    setCategory(c);
-                    setPage(1);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-all ${
-                    category === c
-                      ? "bg-[#1687df] text-white shadow-sm shadow-[#1687df]/30"
-                      : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                  }`}
-                >
-                  {c}
-                </button>
-              ))}
+              {categoriesLoading ? (
+                <>
+                  {[...Array(4)].map((_, i) => (
+                    <span
+                      key={i}
+                      className="h-[26px] w-16 rounded-full bg-gray-100 animate-pulse inline-block"
+                    />
+                  ))}
+                </>
+              ) : (
+                categoryChips.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => {
+                      setCategory(c);
+                      setPage(1);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-all ${
+                      category === c
+                        ? "bg-[#1687df] text-white shadow-sm shadow-[#1687df]/30"
+                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -352,8 +365,12 @@ const PastQuestions = () => {
 const ExamCard = ({ exam, delay, onStart }) => {
   const [hover, setHover] = useState(false);
 
-  // deterministic "difficulty" tone purely for visual variety
-  const tone = exam.attemptsCount > 40 ? "hot" : exam.attemptsCount > 10 ? "popular" : "new";
+  const tone =
+    exam.attemptsCount > 40
+      ? "hot"
+      : exam.attemptsCount > 10
+      ? "popular"
+      : "new";
 
   return (
     <motion.button
@@ -365,7 +382,6 @@ const ExamCard = ({ exam, delay, onStart }) => {
       onClick={onStart}
       className="group text-left bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:border-[#1687df]/30 hover:-translate-y-0.5 transition-all duration-300 p-5 flex flex-col"
     >
-      {/* top row: category + year + tone badge */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-[10px] font-semibold uppercase tracking-wide bg-[#1687df]/10 text-[#1687df] px-2 py-0.5 rounded-md">
@@ -402,7 +418,6 @@ const ExamCard = ({ exam, delay, onStart }) => {
         </p>
       )}
 
-      {/* meta row */}
       <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-3 gap-2 text-[11px]">
         <Meta icon={FaBookOpen} label={`${exam.questionCount} Qs`} />
         <Meta
@@ -414,7 +429,6 @@ const ExamCard = ({ exam, delay, onStart }) => {
         <Meta icon={FaUsers} label={`${exam.attemptsCount} took`} />
       </div>
 
-      {/* CTA row — single primary action */}
       <div className="mt-4 flex items-center justify-between">
         <span className="text-[11px] text-gray-400">
           Pass mark {exam.passMark ?? 50}%
@@ -451,9 +465,7 @@ const HowStep = ({ n, icon: Icon, title, text }) => (
     <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center mb-3 shadow-sm border border-gray-100">
       <Icon className="text-[#1687df] text-base" />
     </div>
-    <h4 className="text-[14px] font-semibold text-[#0c2234] mb-1">
-      {title}
-    </h4>
+    <h4 className="text-[14px] font-semibold text-[#0c2234] mb-1">{title}</h4>
     <p className="text-[12px] text-gray-500 leading-relaxed">{text}</p>
   </div>
 );
