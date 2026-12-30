@@ -153,6 +153,12 @@ import Sitemap from "./pages/Sitemap";
 import AdminBlogSubscribers from "./pages/admin/blog/AdminBlogSubscribers";
 import AdminBlogArchive from "./pages/admin/blog/AdminBlogArchive";
 
+import PastQuestionsPage from "./pages/PastQuestionsPage";
+import PastQuestionAttempt from "./pages/PastQuestionAttempt";
+import PastQuestionsAdmin from "./pages/admin/PastQuestionsAdmin";
+import PastQuestionForm from "./pages/admin/PastQuestionForm";
+import PastQuestionResults from "./pages/admin/PastQuestionResults";
+
 function App() {
   /* ---------- Splash ---------- */
   const [showSplash, setShowSplash] = useState(() => {
@@ -221,6 +227,8 @@ function App() {
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/programs" element={<Programs />} />
+          <Route path="/past-questions" element={<PastQuestionsPage />} />
+<Route path="/past-questions/:id" element={<PastQuestionAttempt />} />
           <Route path="/programs/:id" element={<ProgramDetail />} />
           <Route path="/admissions" element={<Admissions />} />
           <Route path="/contact_us" element={<Contact />} />
@@ -339,6 +347,10 @@ function App() {
             <Route index element={<AdminDashboard />} />
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="performance" element={<PerformanceDashboard />} />
+            <Route path="past-questions" element={<PastQuestionsAdmin />} />
+<Route path="past-questions/create" element={<PastQuestionForm />} />
+<Route path="past-questions/:id/edit" element={<PastQuestionForm />} />
+<Route path="past-questions/:id/results" element={<PastQuestionResults />} />
             <Route path="programs" element={<AdminPrograms />} />
             <Route path="courses" element={<AdminCourses />} />
             <Route path="subjects" element={<AdminSubjects />} />

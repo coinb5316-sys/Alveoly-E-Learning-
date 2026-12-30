@@ -1,3 +1,4 @@
+// HomePage.jsx - Full replacement (adds Past Questions CTA + announcement link)
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -23,6 +24,10 @@ import {
   FaChevronLeft,
   FaChevronRight,
   FaEnvelope,
+  FaClipboardCheck,
+  FaClock,
+  FaCheckCircle,
+  FaChartLine,
 } from "react-icons/fa";
 
 import Navbar from "../components/Navbar";
@@ -93,6 +98,38 @@ const PRODUCTS = [
     icon: FaFlask,
     route: "/pharmacy",
     category: "pharmacy",
+  },
+];
+
+
+/* ============================================================
+   PAST QUESTIONS BENEFITS
+============================================================ */
+
+const PAST_QUESTION_BENEFITS = [
+  {
+    icon: FaClipboardCheck,
+    title: "Real Exam-Style Questions",
+    description:
+      "Practice with questions modeled on actual NCLEX, medical and pharmacy board exams.",
+  },
+  {
+    icon: FaClock,
+    title: "Instant Scoring",
+    description:
+      "See your score the moment you submit — no waiting, no email, no login required.",
+  },
+  {
+    icon: FaCheckCircle,
+    title: "Detailed Explanations",
+    description:
+      "Every answer comes with a clear explanation so you learn from mistakes, not just count them.",
+  },
+  {
+    icon: FaChartLine,
+    title: "Track Your Progress",
+    description:
+      "Retake sets as often as you like. Watch your score climb as your weak areas improve.",
   },
 ];
 
@@ -200,16 +237,16 @@ const HomePage = () => {
     const fetchTestimonials = async () => {
       try {
         setLoading(true);
-        
+
         const response = await API.get("/testimonials");
         console.log("Fetched testimonials:", response.data);
-        
+
         const data = Array.isArray(response.data) ? response.data : [];
-        const approvedTestimonials = data.filter(t => t.status === "approved");
-        
+        const approvedTestimonials = data.filter((t) => t.status === "approved");
+
         console.log("Approved testimonials:", approvedTestimonials);
         setTestimonials(approvedTestimonials);
-        
+
         if (approvedTestimonials.length > 0) {
           setCurrentTestimonial(0);
         }
@@ -231,7 +268,7 @@ const HomePage = () => {
   useEffect(() => {
     // Clear any existing interval first
     let interval = null;
-    
+
     if (!isPaused && testimonials.length > 0) {
       interval = setInterval(() => {
         setCurrentTestimonial((prev) =>
@@ -275,7 +312,9 @@ const HomePage = () => {
     if (nameParts.length === 1) {
       return nameParts[0].charAt(0).toUpperCase();
     }
-    return (nameParts[0].charAt(0) + nameParts[nameParts.length - 1].charAt(0)).toUpperCase();
+    return (
+      nameParts[0].charAt(0) + nameParts[nameParts.length - 1].charAt(0)
+    ).toUpperCase();
   };
 
   /* ----------------------------------------------------------
@@ -383,27 +422,53 @@ const HomePage = () => {
               designed for Ghanaian students
             </p>
 
-            <button
-              onClick={() => navigate("/programs")}
-              className="
-                mt-6
-                inline-flex
-                items-center
-                gap-2
-                bg-[#f7c928]
-                hover:bg-[#eab900]
-                text-[#222]
-                px-6
-                py-3
-                rounded-full
-                text-[14px]
-                font-semibold
-                transition-colors
-              "
-            >
-              Explore Our Programs
-              <FaArrowRight className="text-[11px]" />
-            </button>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <button
+                onClick={() => navigate("/programs")}
+                className="
+                  inline-flex
+                  items-center
+                  gap-2
+                  bg-[#f7c928]
+                  hover:bg-[#eab900]
+                  text-[#222]
+                  px-6
+                  py-3
+                  rounded-full
+                  text-[14px]
+                  font-semibold
+                  transition-colors
+                "
+              >
+                Explore Our Programs
+                <FaArrowRight className="text-[11px]" />
+              </button>
+
+              {/* NEW — Past Questions shortcut in hero */}
+              <button
+                onClick={() => navigate("/past-questions")}
+                className="
+                  inline-flex
+                  items-center
+                  gap-2
+                  bg-white/10
+                  hover:bg-white/20
+                  backdrop-blur-sm
+                  border
+                  border-white/30
+                  text-white
+                  px-6
+                  py-3
+                  rounded-full
+                  text-[14px]
+                  font-semibold
+                  transition-colors
+                "
+              >
+                <FaClipboardCheck className="text-[13px]" />
+                Practice Questions
+              </button>
+            </div>
 
           </motion.div>
         </div>
@@ -448,19 +513,125 @@ const HomePage = () => {
             <span className="w-px h-3 bg-white/30 hidden sm:inline-block" />
 
             <span className="flex-1 min-w-[150px]">
-              Explore the latest educational resources,
-              programs, and learning tools at Alveoly.
+              Free past questions & mock exams are now open — practice and get
+              instant scores.
             </span>
 
             <button
-              onClick={() => navigate("/blog")}
+              onClick={() => navigate("/past-questions")}
               className="text-[#f7c928] font-semibold hover:underline ml-1 whitespace-nowrap"
             >
-              Read More
+              Try Now
             </button>
           </div>
         </div>
 
+      </section>
+
+
+      {/* ======================================================
+          PAST QUESTIONS CTA  (NEW SECTION)
+      ======================================================= */}
+
+      <section className="bg-white py-14 md:py-20 border-b border-gray-100">
+        <div className="max-w-[1120px] mx-auto px-6">
+
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+            className="text-center mb-10"
+          >
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#edf4f7] text-[#1687df] text-[11px] font-semibold mb-3">
+              <FaClipboardCheck className="text-[10px]" />
+              FREE FOR EVERYONE
+            </span>
+
+            <h2 className="text-[24px] md:text-[30px] font-semibold text-[#333] leading-tight">
+              Practice Past Questions Online
+            </h2>
+
+            <p className="mt-3 text-[13px] md:text-[14px] text-[#777] max-w-[620px] mx-auto leading-relaxed">
+              No account needed. Open a set, answer the questions, and see your
+              score immediately — with explanations for every answer.
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
+            {PAST_QUESTION_BENEFITS.map((benefit, index) => {
+              const Icon = benefit.icon;
+              return (
+                <motion.div
+                  key={benefit.title}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.4, delay: index * 0.06 }}
+                  className="bg-[#f8f9fa] rounded-xl p-6 border border-gray-100 hover:border-[#1687df]/30 hover:shadow-md transition-all"
+                >
+                  <div className="w-10 h-10 rounded-lg bg-[#1687df]/10 flex items-center justify-center mb-4">
+                    <Icon className="text-[#1687df] text-[17px]" />
+                  </div>
+                  <h3 className="text-[14px] md:text-[15px] font-semibold text-[#333] mb-2">
+                    {benefit.title}
+                  </h3>
+                  <p className="text-[12px] md:text-[13px] text-[#777] leading-relaxed">
+                    {benefit.description}
+                  </p>
+                </motion.div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <button
+              onClick={() => navigate("/past-questions")}
+              className="
+                inline-flex
+                items-center
+                gap-2
+                bg-[#1687df]
+                hover:bg-[#0d76c8]
+                text-white
+                px-8
+                py-3
+                rounded-full
+                text-[14px]
+                font-semibold
+                transition-colors
+                shadow-lg
+                shadow-[#1687df]/20
+              "
+            >
+              Browse Past Questions
+              <FaArrowRight className="text-[11px]" />
+            </button>
+
+            <button
+              onClick={() => navigate("/signup")}
+              className="
+                inline-flex
+                items-center
+                gap-2
+                bg-white
+                hover:bg-gray-50
+                text-[#333]
+                border
+                border-gray-300
+                px-8
+                py-3
+                rounded-full
+                text-[14px]
+                font-semibold
+                transition-colors
+              "
+            >
+              Create a Free Account
+            </button>
+          </div>
+
+        </div>
       </section>
 
 
@@ -626,8 +797,8 @@ const HomePage = () => {
                     className={`
                       transition-all duration-300 rounded-full
                       ${index === currentTestimonial
-                        ? 'w-8 h-[2px] bg-[#1687df]'
-                        : 'w-1.5 h-1.5 bg-gray-300 hover:bg-gray-400'
+                        ? "w-8 h-[2px] bg-[#1687df]"
+                        : "w-1.5 h-1.5 bg-gray-300 hover:bg-gray-400"
                       }
                     `}
                     aria-label={`Go to testimonial ${index + 1}`}
@@ -649,13 +820,17 @@ const HomePage = () => {
                     <div className="flex-shrink-0">
                       <div
                         className={`
-                          w-16 h-16 md:w-20 md:h-20 rounded-full 
-                          ${getAvatarColor(testimonials[currentTestimonial].name || "Student")}
+                          w-16 h-16 md:w-20 md:h-20 rounded-full
+                          ${getAvatarColor(
+                            testimonials[currentTestimonial].name || "Student"
+                          )}
                           flex items-center justify-center text-white font-bold text-xl md:text-2xl
                           border-2 border-[#1687df]
                         `}
                       >
-                        {getInitials(testimonials[currentTestimonial].name || "Student")}
+                        {getInitials(
+                          testimonials[currentTestimonial].name || "Student"
+                        )}
                       </div>
                     </div>
 
@@ -666,7 +841,10 @@ const HomePage = () => {
                       </div>
 
                       <p className="text-[13px] md:text-[15px] leading-relaxed text-[#555] italic mb-4">
-                        "{testimonials[currentTestimonial].feedback || testimonials[currentTestimonial].quote}"
+                        "
+                        {testimonials[currentTestimonial].feedback ||
+                          testimonials[currentTestimonial].quote}
+                        "
                       </p>
 
                       <div className="text-[#1687df] opacity-30 mb-3">
@@ -678,20 +856,23 @@ const HomePage = () => {
                           <FaStar
                             key={i}
                             className={`text-[12px] ${
-                              i < (testimonials[currentTestimonial].rating || 5)
-                                ? 'text-[#f7c928]'
-                                : 'text-gray-300'
+                              i <
+                              (testimonials[currentTestimonial].rating || 5)
+                                ? "text-[#f7c928]"
+                                : "text-gray-300"
                             }`}
                           />
                         ))}
                       </div>
 
                       <h4 className="text-[14px] font-semibold text-[#333]">
-                        {testimonials[currentTestimonial].name || "Anonymous Student"}
+                        {testimonials[currentTestimonial].name ||
+                          "Anonymous Student"}
                       </h4>
 
                       <p className="text-[10px] text-[#777]">
-                        {testimonials[currentTestimonial].course || "Student"}
+                        {testimonials[currentTestimonial].course ||
+                          "Student"}
                       </p>
 
                     </div>
@@ -788,7 +969,7 @@ const HomePage = () => {
 
       <section className="bg-[#edf4f7]">
         <div className="max-w-[1180px] mx-auto grid md:grid-cols-2">
-          
+
           <div className="min-h-[300px] md:min-h-[380px]">
             <img
               src="https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=1400&q=85"
@@ -799,7 +980,7 @@ const HomePage = () => {
 
           <div className="bg-[#17364d] text-white flex items-center px-6 sm:px-8 py-10 md:px-12 md:py-12">
             <div className="w-full max-w-[430px]">
-              
+
               <h2 className="text-xl sm:text-2xl md:text-[25px] font-normal leading-[1.3] md:leading-[1.25]">
                 <span className="block">Ready to Make Your Learning</span>
                 <span className="block">and Exam Practice Easy</span>
@@ -807,7 +988,9 @@ const HomePage = () => {
               </h2>
 
               <p className="mt-4 md:mt-5 text-xs sm:text-sm md:text-[12px] leading-relaxed md:leading-5 text-white/75 max-w-full break-words">
-                Join our passionate team of educators and innovators who are dedicated to creating meaningful learning experiences for students across Ghana and beyond.
+                Join our passionate team of educators and innovators who are
+                dedicated to creating meaningful learning experiences for
+                students across Ghana and beyond.
               </p>
 
               <div className="mt-5 md:mt-6 flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
