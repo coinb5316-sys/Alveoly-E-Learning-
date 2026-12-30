@@ -18,15 +18,12 @@ const pastQuestionExamSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    // e.g. "Nursing", "Medical", "Pharmacy", "Accounting" — free text so admin
-    // isn't forced to create a Program document first.
     category: {
       type: String,
       required: true,
       trim: true,
       index: true,
     },
-    // Optional link to an existing Program (if admin wants it)
     programId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Program",
@@ -36,7 +33,6 @@ const pastQuestionExamSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
-    // e.g. "NCLEX", "Final", "Mock", "Entrance"
     examType: {
       type: String,
       default: "General",
@@ -44,15 +40,12 @@ const pastQuestionExamSchema = new mongoose.Schema(
     },
     durationMinutes: {
       type: Number,
-      default: 0, // 0 = no timer
+      default: 0,
     },
     passMark: {
       type: Number,
-      default: 50, // percentage
+      default: 50,
     },
-    // Questions are embedded so a public exam can be served in ONE query
-    // (fast, no populate overhead, safe to expose on public pages because
-    // we strip correctAnswer before sending to the client).
     questions: [
       {
         questionText: {
@@ -69,7 +62,7 @@ const pastQuestionExamSchema = new mongoose.Schema(
           required: true,
         },
         correctAnswer: {
-          type: Number, // index into options
+          type: Number,
           required: true,
           min: 0,
         },
@@ -91,7 +84,7 @@ const pastQuestionExamSchema = new mongoose.Schema(
     },
     showAnswersAfterSubmit: {
       type: Boolean,
-      default: true, // whether the public user sees correct answers + explanations
+      default: true,
     },
     attemptsCount: {
       type: Number,
@@ -106,26 +99,33 @@ const pastQuestionExamSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Auto-generate a unique slug from title if not supplied
-pastQuestionExamSchema.pre("save", async function (next) {
-  if (!this.slug) {
-    let base = this.title
+/* -------------------------------------------------------------
+   ✅ FIXED: async pre-save hook — NO `next` parameter.
+   In Mongoose, async middleware resolves/rejects automatically;
+   calling next() inside an async hook is what produces
+   "next is not a function".
+------------------------------------------------------------- */
+pastQuestionExamSchema.pre("save", async function () {
+  if (this.slug) return; // already set — nothing to do
+
+  const base =
+    (this.title || "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    if (!base) base = "exam";
-    let slug = base;
-    let counter = 1;
-    // eslint-disable-next-line no-await-in-loop
-    while (await this.constructor.exists({ slug, _id: { $ne: this._id } })) {
-      slug = `${base}-${counter++}`;
-    }
-    this.slug = slug;
+      .replace(/(^-|-$)/g, "") || "exam";
+
+  let slug = base;
+  let counter = 1;
+
+  // Find a unique slug. `this.constructor` is the model itself.
+  // Exclude the current document when updating an existing one.
+  while (await this.constructor.exists({ slug, _id: { $ne: this._id } })) {
+    slug = `${base}-${counter++}`;
   }
-  next();
+
+  this.slug = slug;
 });
 
-// Virtual: total possible points
 pastQuestionExamSchema.virtual("totalPoints").get(function () {
   return (this.questions || []).reduce((sum, q) => sum + (q.points || 1), 0);
 });
