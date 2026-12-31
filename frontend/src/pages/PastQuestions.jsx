@@ -18,6 +18,7 @@ import {
 } from "react-icons/fa";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+import AdSlot from "../components/AdSlot";
 import API from "../api/axios";
 
 /* ============================================================
@@ -235,6 +236,20 @@ const PastQuestions = () => {
       </section>
 
       {/* =====================================================
+          AD SLOT A — leaderboard, above the exam grid
+          Rule: one leaderboard above the fold, once.
+      ===================================================== */}
+      <section className="max-w-[1150px] mx-auto px-6 pt-6">
+        <AdSlot
+          type="adsense"
+          slot={import.meta.env.VITE_AD_SLOT_TOP}
+          size="leaderboard"
+          label="Ad"
+          className="min-h-[90px]"
+        />
+      </section>
+
+      {/* =====================================================
           LISTING
       ===================================================== */}
       <section className="max-w-[1150px] mx-auto px-6 py-10">
@@ -269,16 +284,41 @@ const PastQuestions = () => {
         {!loading && exams.length > 0 && (
           <>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {exams.map((exam, idx) => (
-                <ExamCard
-                  key={exam._id}
-                  exam={exam}
-                  delay={idx * 0.04}
-                  onStart={() =>
-                    navigate(`/past-questions/${exam.slug || exam._id}`)
-                  }
-                />
-              ))}
+              {/*
+                flatMap lets each card optionally return a second element
+                (the inline ad) without breaking the grid flow.
+                We inject the ad after the 6th card ONLY when there are
+                more than 6 exams, so it never feels awkward on small pages.
+              */}
+              {exams.flatMap((exam, idx) => {
+                const card = (
+                  <ExamCard
+                    key={exam._id}
+                    exam={exam}
+                    delay={idx * 0.04}
+                    onStart={() =>
+                      navigate(`/past-questions/${exam.slug || exam._id}`)
+                    }
+                  />
+                );
+
+                // AD SLOT B — inline ad after the 6th card
+                if (idx === 5 && exams.length > 6) {
+                  return [
+                    card,
+                    <AdSlot
+                      key={`ad-${exam._id}`}
+                      type="adsense"
+                      slot={import.meta.env.VITE_AD_SLOT_INLINE}
+                      size="inline"
+                      label="Ad"
+                      className="min-h-[100px]"
+                    />,
+                  ];
+                }
+
+                return [card];
+              })}
             </div>
 
             {/* pagination */}
@@ -351,6 +391,22 @@ const PastQuestions = () => {
             />
           </div>
         </div>
+      </section>
+
+      {/* =====================================================
+          AD SLOT C — house ad promoting your own plans.
+          This is the highest-converting slot because it's YOUR product.
+      ===================================================== */}
+      <section className="max-w-[1150px] mx-auto px-6 pb-14">
+        <AdSlot
+          type="house"
+          title="Want unlimited access to premium exams & AI tutoring?"
+          text="Upgrade to Alveoly Premium and unlock 500+ past questions, AI explanations, and live classes."
+          linkUrl="/pricing"
+          size="inline"
+          label="Alveoly"
+          className="min-h-[80px]"
+        />
       </section>
 
       <Footer />

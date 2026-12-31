@@ -3,11 +3,25 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  FaHome, FaSearch, FaChevronDown, FaArrowLeft, FaTwitter,
-  FaLinkedin, FaInstagram, FaYoutube, FaRss, FaStream,
-  FaMicrophone, FaVideo, FaTag, FaBookOpen, FaCheckCircle,
+  FaHome,
+  FaSearch,
+  FaChevronDown,
+  FaArrowLeft,
+  FaTwitter,
+  FaLinkedin,
+  FaInstagram,
+  FaYoutube,
+  FaRss,
+  FaStream,
+  FaMicrophone,
+  FaVideo,
+  FaTag,
+  FaBookOpen,
+  FaCheckCircle,
+  FaClipboardList,
 } from "react-icons/fa";
 import { publicBlogAPI as blogAPI } from "../api/blogApi";
+import API from "../api/axios";
 
 /* ============================================================
    UTILITIES
@@ -35,8 +49,7 @@ const initials = (name = "") =>
 
 const Avatar = ({ author, size = "sm" }) => {
   const [broken, setBroken] = useState(false);
-  const cls =
-    size === "sm" ? "w-6 h-6 text-[10px]" : "w-9 h-9 text-xs";
+  const cls = size === "sm" ? "w-6 h-6 text-[10px]" : "w-9 h-9 text-xs";
   if (!author) return null;
   if (author.avatar && !broken) {
     return (
@@ -75,6 +88,7 @@ const JournalNav = () => {
     { to: "/blog/archive", label: "Archive" },
     { to: "/blog/podcasts", label: "Podcasts" },
     { to: "/blog/videos", label: "Videos" },
+    { to: "/past-questions", label: "Past Questions" },
     { to: "/blog/search", label: "Search" },
     { to: "/sitemap", label: "Sitemap", active: true },
   ];
@@ -176,6 +190,7 @@ const JournalFooter = () => {
   ];
   const contentLinks = [
     { to: "/blog", label: "All articles" },
+    { to: "/past-questions", label: "Past Questions" },
     { to: "/blog/archive", label: "Archive" },
     { to: "/blog/podcasts", label: "Podcasts" },
     { to: "/blog/videos", label: "Videos" },
@@ -290,6 +305,7 @@ const ALVEOLY_SECTIONS = [
       { name: "Home", path: "/" },
       { name: "About", path: "/about" },
       { name: "Programs", path: "/programs" },
+      { name: "Past Questions", path: "/past-questions" },
       { name: "Admissions", path: "/admissions" },
       { name: "Pricing", path: "/pricing" },
       { name: "Contact", path: "/contact_us" },
@@ -362,6 +378,8 @@ const Sitemap = () => {
   const [posts, setPosts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [authors, setAuthors] = useState([]);
+  const [pastQuestionCategories, setPastQuestionCategories] = useState([]);
+  const [pastQuestionExams, setPastQuestionExams] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -371,19 +389,16 @@ const Sitemap = () => {
       try {
         setLoading(true);
 
-        // Promise.allSettled lets each request succeed or fail
-        // independently. If one endpoint is broken (e.g. the authors
-        // route isn't deployed yet), the other two sections still
-        // populate instead of the whole page going blank.
         const results = await Promise.allSettled([
           blogAPI.getPosts({ limit: 500, publishedOnly: true, sort: "newest" }),
           blogAPI.getCategories(),
           blogAPI.getAuthors(),
+          API.get("/past-questions/public/categories"),
+          API.get("/past-questions/public", { params: { limit: 200 } }),
         ]);
 
         if (cancelled) return;
 
-        // Helper: extract the resolved value, or log and return a fallback.
         const unwrap = (result, label, fallback) => {
           if (result.status === "fulfilled") return result.value;
           console.warn(
@@ -395,14 +410,17 @@ const Sitemap = () => {
           return fallback;
         };
 
-        const postsRes = unwrap(results[0], "posts", {
-          data: { posts: [] },
-        });
+        const postsRes = unwrap(results[0], "posts", { data: { posts: [] } });
         const catsRes = unwrap(results[1], "categories", { data: [] });
         const authorsRes = unwrap(results[2], "authors", { data: [] });
+        const pqCatsRes = unwrap(results[3], "past-question categories", {
+          data: { categories: [] },
+        });
+        const pqExamsRes = unwrap(results[4], "past-question exams", {
+          data: { exams: [] },
+        });
 
-        // Normalize posts: `_id` → `id`, keep the populated authorId /
-        // categoryId references so lookups work with either form.
+        // Normalize blog data
         const normalizedPosts = (postsRes.data?.posts || []).map((p) => ({
           ...p,
           id: p._id || p.id,
@@ -417,12 +435,18 @@ const Sitemap = () => {
         setAuthors(
           (authorsRes.data || []).map((a) => ({ ...a, id: a._id || a.id }))
         );
+
+        // Normalize past-question data
+        setPastQuestionCategories(pqCatsRes.data?.categories || []);
+        setPastQuestionExams(pqExamsRes.data?.exams || []);
       } catch (err) {
         console.error("Failed to load sitemap data:", err);
         if (!cancelled) {
           setPosts([]);
           setCategories([]);
           setAuthors([]);
+          setPastQuestionCategories([]);
+          setPastQuestionExams([]);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -443,8 +467,7 @@ const Sitemap = () => {
         const catPosts = posts
           .filter((p) => p.categoryId === cat.id)
           .sort(
-            (a, b) =>
-              new Date(b.publishedAt) - new Date(a.publishedAt)
+            (a, b) => new Date(b.publishedAt) - new Date(a.publishedAt)
           );
         return { category: cat, posts: catPosts };
       })
@@ -462,7 +485,18 @@ const Sitemap = () => {
       .map(([name, count]) => ({ name, count }));
   }, [posts]);
 
+  /* ---------- Group past-question exams by category ---------- */
+  const examsByCategory = useMemo(() => {
+    return pastQuestionCategories
+      .map((cat) => ({
+        category: cat,
+        exams: pastQuestionExams.filter((e) => e.category === cat.name),
+      }))
+      .filter((g) => g.exams.length > 0);
+  }, [pastQuestionExams, pastQuestionCategories]);
+
   const [openSection, setOpenSection] = useState(null);
+  const [openExamSection, setOpenExamSection] = useState(null);
 
   /* ---------- Loading screen ---------- */
   if (loading) {
@@ -498,8 +532,9 @@ const Sitemap = () => {
 
           <p className="text-lg md:text-xl text-stone-600 dark:text-stone-400 max-w-2xl leading-relaxed mb-8">
             Every page on Alveoly, grouped by section. The Journal sits at the
-            top; the platform proper — programs, admissions, careers — sits
-            below it. Nothing is more than a click from here.
+            top; past questions sit beside it; the platform proper — programs,
+            admissions, careers — sits below. Nothing is more than a click
+            from here.
           </p>
 
           {/* Stats strip */}
@@ -509,6 +544,13 @@ const Sitemap = () => {
                 {posts.length}
               </strong>{" "}
               {posts.length === 1 ? "article" : "articles"}
+            </span>
+            <span className="text-stone-300 dark:text-stone-700">·</span>
+            <span>
+              <strong className="font-semibold text-stone-900 dark:text-stone-100">
+                {pastQuestionExams.length}
+              </strong>{" "}
+              {pastQuestionExams.length === 1 ? "exam" : "exams"}
             </span>
             <span className="text-stone-300 dark:text-stone-700">·</span>
             <span>
@@ -535,8 +577,116 @@ const Sitemap = () => {
         </div>
       </header>
 
-      {/* ---------- THE JOURNAL ---------- */}
+      {/* ---------- PAST QUESTIONS ---------- */}
       <section className="max-w-6xl mx-auto px-5 py-12 md:py-16">
+        <SectionLabel icon={FaClipboardList}>Past Questions</SectionLabel>
+        <h2 className="font-serif text-2xl md:text-3xl font-bold text-stone-900 dark:text-stone-50 mb-2">
+          Free practice exams
+        </h2>
+        <p className="text-stone-600 dark:text-stone-400 mb-10 max-w-2xl">
+          Every published exam and category. Anyone can take them — no
+          account required.
+        </p>
+
+        {/* Categories */}
+        <div className="mb-10">
+          <p className="text-xs uppercase tracking-widest text-stone-500 dark:text-stone-400 font-semibold mb-4">
+            Categories
+          </p>
+          {pastQuestionCategories.length === 0 ? (
+            <p className="text-sm text-stone-500 dark:text-stone-500 italic">
+              No exam categories yet.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {pastQuestionCategories.map((cat) => (
+                <Link
+                  key={cat._id}
+                  to={`/past-questions?category=${encodeURIComponent(cat.name)}`}
+                  className="inline-flex items-baseline gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-300 text-sm font-medium hover:border-stone-900 dark:hover:border-stone-100 hover:text-stone-900 dark:hover:text-stone-100 transition"
+                >
+                  <span>{cat.name}</span>
+                  <span className="text-[10px] text-stone-400">
+                    {pastQuestionExams.filter((e) => e.category === cat.name).length}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Exams by category */}
+        <div className="border-t border-stone-200 dark:border-stone-800">
+          {examsByCategory.length === 0 ? (
+            <p className="text-sm text-stone-500 dark:text-stone-500 italic pt-8">
+              No published exams yet.
+            </p>
+          ) : (
+            examsByCategory.map(({ category, exams }) => {
+              const isOpen = openExamSection === category._id;
+              return (
+                <div
+                  key={category._id}
+                  className="border-b border-stone-200 dark:border-stone-800"
+                >
+                  <button
+                    onClick={() =>
+                      setOpenExamSection(isOpen ? null : category._id)
+                    }
+                    className="w-full flex items-center justify-between gap-4 py-5 text-left group"
+                  >
+                    <div className="flex items-baseline gap-4 min-w-0">
+                      <h3 className="font-serif text-xl md:text-2xl font-bold text-stone-900 dark:text-stone-50 group-hover:text-rose-700 dark:group-hover:text-rose-400 transition">
+                        {category.name}
+                      </h3>
+                      <span className="text-xs text-stone-500 dark:text-stone-500">
+                        {exams.length} {exams.length === 1 ? "exam" : "exams"}
+                      </span>
+                    </div>
+                    <span className="text-stone-400 flex-shrink-0">
+                      {isOpen ? "−" : "+"}
+                    </span>
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden"
+                      >
+                        <ul className="pb-6 space-y-3">
+                          {exams.map((e) => (
+                            <li
+                              key={e._id}
+                              className="flex items-baseline justify-between gap-4"
+                            >
+                              <Link
+                                to={`/past-questions/${e.slug || e._id}`}
+                                className="text-sm text-stone-700 dark:text-stone-300 hover:text-rose-600 dark:hover:text-rose-400 transition"
+                              >
+                                {e.title}
+                              </Link>
+                              <span className="text-xs text-stone-400 dark:text-stone-600 whitespace-nowrap">
+                                {e.questionCount} Qs
+                                {e.year ? ` · ${e.year}` : ""}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </section>
+
+      {/* ---------- THE JOURNAL ---------- */}
+      <section className="max-w-6xl mx-auto px-5 py-12 md:py-16 border-t border-stone-200 dark:border-stone-800">
         <SectionLabel icon={FaBookOpen}>The Journal</SectionLabel>
         <h2 className="font-serif text-2xl md:text-3xl font-bold text-stone-900 dark:text-stone-50 mb-2">
           Everything we publish
